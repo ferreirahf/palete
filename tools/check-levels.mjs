@@ -14,10 +14,11 @@ function solvable(l) {
   return true;
 }
 let bad = 0;
+for (const hard of [1, 1.5, 2]) { console.log(`\n--- difficulty x${hard}`);
 for (const L of [1, 2, 3, 5, 8, 12, 16, 20, 25, 30, 40, 60, 100, 500]) {
   let ok = 0, win = 0, slop = 0, sph = 0, col = 0, ms = 0, dots = 0;
   for (let s = 0; s < SEEDS; s++) {
-    const t = performance.now(), l = makeLevel(L, L * 7919 + s * 104729 + 1); ms = Math.max(ms, performance.now() - t);
+    const t = performance.now(), l = makeLevel(L, L * 7919 + s * 104729 + 1, hard); ms = Math.max(ms, performance.now() - t);
     solvable(l) ? ok++ : bad++;
     sph += l.queues.flat().length; col += new Set(l.px.replaceAll('.', '')).size; dots += l.px.replaceAll('.', '').length;
     if (rehearse(l.px, l.N, l.queues, rngFrom(s), 0) === 1) win++;
@@ -25,5 +26,5 @@ for (const L of [1, 2, 3, 5, 8, 12, 16, 20, 25, 30, 40, 60, 100, 500]) {
   }
   const f = n => (n / SEEDS).toFixed(1);
   console.log(`level ${L}: solvable ${ok}/${SEEDS}, dots ${f(dots)}, colours ${f(col)}, spheres ${f(sph)}, careful player ${Math.round(100 * win / SEEDS)}%, hasty player ${Math.round(100 * slop / SEEDS)}%, slowest build ${ms.toFixed(0)}ms`);
-}
+} }
 if (bad) { console.error(bad + ' unsolvable levels'); process.exit(1); }

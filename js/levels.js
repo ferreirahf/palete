@@ -88,20 +88,21 @@ function deal(order, rnd) {
   return queues;
 }
 
-export function makeLevel(level, seed) {
-  const pic = makePicture(level, seed), rnd = rngFrom(seed ^ 0x9e3779b9);
+export function makeLevel(level, seed, hard = 1) {
+  const pic = makePicture(level, seed, hard), rnd = rngFrom(seed ^ 0x9e3779b9);
   const total = [...pic.px].filter(c => c !== '.').length;
-  const spheres = level <= 30 ? 7 + level * 1.5 : Math.min(90, 52 + (level - 30) * .4);
+  const spheres = hard * (level <= 30 ? 7 + level * 1.5 : Math.min(hard > 1 ? 64 : 90, 52 + (level - 30) * .4));
+  const eff = level * hard;
   let size = Math.max(6, total / spheres);
   const solve = () => {
     for (let t = 1; ; t++) {
-      const order = playThrough(pic.px, pic.N, size, rnd, level < 12 ? 2 : level < 30 ? 1 : 0);
+      const order = playThrough(pic.px, pic.N, size, rnd, eff < 12 ? 2 : eff < 30 ? 1 : 0);
       if (order) return order;
       if (t % 25 === 0) size = Math.max(1, size * .8);
     }
   };
   // Past level 24, several arrangements are tried and the one that trips a simple player soonest is kept.
-  const tries = level < 24 ? 1 : Math.min(8, 1 + Math.floor((level - 18) / 6));
+  const tries = eff < 24 ? 1 : Math.min(hard > 1 ? 5 : 8, 1 + Math.floor((eff - 18) / 6));
   let best = null;
   for (let i = 0; i < tries; i++) {
     const order = solve(), queues = deal(order, rnd);

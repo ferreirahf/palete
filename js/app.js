@@ -1,5 +1,14 @@
 import { COLORS, makePicture } from './pictures.js';
 import { makeLevel, laneDot } from './levels.js';
+import { setMusic, musicState } from './music.js';
+
+const HARD = { p: 1, a: 1.5, e: 2 };
+const TITLES = { 'Hot-air balloon': 'Balão de ar quente', Mug: 'Caneca', House: 'Casa', Rocket: 'Foguetão', Sailboat: 'Veleiro', Umbrella: 'Guarda-chuva',
+  Mushroom: 'Cogumelo', 'Ice cream': 'Gelado', Cactus: 'Cato', Flower: 'Flor', Car: 'Carro', Gift: 'Presente', Apple: 'Maçã', Lighthouse: 'Farol', Guitar: 'Guitarra', Cake: 'Bolo',
+  Fish: 'Peixe', Cat: 'Gato', Owl: 'Coruja', Butterfly: 'Borboleta', Bird: 'Pássaro', Snail: 'Caracol', Turtle: 'Tartaruga', Ladybird: 'Joaninha', Penguin: 'Pinguim', Frog: 'Rã',
+  Pig: 'Porco', Fox: 'Raposa', Whale: 'Baleia', Chick: 'Pintainho', 'Sunset at sea': 'Pôr do sol no mar', Mountains: 'Montanhas', Desert: 'Deserto', 'City at night': 'Cidade à noite',
+  Farm: 'Quinta', 'Desert island': 'Ilha deserta', 'Under the sea': 'Fundo do mar', 'Snowy forest': 'Floresta com neve', 'Rainbow valley': 'Vale do arco-íris', 'Starry hills': 'Colinas estreladas' };
+const title = n => TITLES[n] || n;
 
 const $ = id => document.getElementById(id);
 const APP = self.PALETE;
@@ -19,17 +28,26 @@ async function load() {
   try { a = JSON.parse(localStorage.getItem(KEY)); } catch {}
   try { const kv = await idb('readonly'); b = await new Promise((ok, no) => { const r = kv.get(KEY); r.onsuccess = () => ok(r.result); r.onerror = no; }); } catch {}
   data = [a, b].filter(Boolean).sort((x, y) => (y.t || 0) - (x.t || 0))[0]
-    || { salt: Math.floor(Math.random() * 2 ** 31), unlocked: 1, won: {}, variant: {}, game: null, checked: 0 };
+    || { salt: Math.floor(Math.random() * 2 ** 31), checked: 0 };
+  // Before 1.2 there was a single difficulty: that progress becomes the beginner one.
+  if (!data.modes) {
+    const empty = () => ({ unlocked: 1, won: {}, variant: {}, game: null });
+    data.modes = { p: { unlocked: data.unlocked || 1, won: data.won || {}, variant: data.variant || {}, game: data.game || null }, a: empty(), e: empty() };
+    data.mode = 'p'; data.sound = true;
+    delete data.unlocked; delete data.won; delete data.variant; delete data.game;
+  }
 }
+const M = () => data.modes[data.mode];
 function save() {
   if (!data) return;
-  data.t = Date.now(); data.game = pack();
+  data.t = Date.now(); M().game = pack();
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch {}
   const copy = structuredClone(data);
   idb('readwrite').then(kv => kv.put(copy, KEY)).catch(() => {});
 }
 // The picture of a level is random for each installation, and stays the same until you ask for a new one.
-const seedOf = L => (Math.imul(data.salt ^ Math.imul(L, 0x9e3779b1), 0x85ebca6b) + (data.variant[L] || 0) * 7919) >>> 0;
+const SHIFT = { p: 0, a: 0x3c6ef372, e: 0x1b873593 };
+const seedOf = L => (Math.imul(data.salt ^ SHIFT[data.mode] ^ Math.imul(L, 0x9e3779b1), 0x85ebca6b) + (M().variant[L] || 0) * 7919) >>> 0;
 
 /* ---------- Game ---------- */
 let G = null;      // { level, name, N, px, grid, queues, slots, balls, left, state }
@@ -37,7 +55,7 @@ let shots = [], pops = [];
 const SLOT = 4;
 
 function start(level) {
-  const l = makeLevel(level, seedOf(level));
+  const l = makeLevel(level, seedOf(level), HARD[data.mode]);
   G = { level, name: l.name, N: l.N, px: l.px, grid: [...l.px], queues: l.queues.map(q => q.map(s => ({ c: s.c, n: s.n }))),
     slots: [null, null, null, null], balls: [], state: 'play', slide: [0, 0, 0, 0] };
   begin();
@@ -45,11 +63,12 @@ function start(level) {
 function begin() {
   G.left = G.grid.filter(c => c !== '.').length;
   shots = []; pops = [];
-  $('levelName').textContent = 'Level ' + G.level; $('picName').textContent = G.name;
+  $('levelName').textContent = 'Nível ' + G.level; $('picName').textContent = title(G.name);
+  document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === data.mode));
   layout(); save(); wake();
 }
 function pack() {
-  if (!G) return data.game;
+  if (!G) return M().game;
   return { level: G.level, name: G.name, N: G.N, px: G.px, grid: G.grid.join(''), queues: G.queues, slots: G.slots, state: G.state,
     balls: G.balls.map(({ c, n, u, at }) => ({ c, n, u, at: at === 'ring' ? 'ring' : 'gate' })) };
 }
@@ -122,10 +141,10 @@ function park(b) {
 }
 function win() {
   G.state = 'won';
-  data.won[G.level] = 1; data.unlocked = Math.max(data.unlocked, G.level + 1);
-  save(); setTimeout(showResult, 350);
+  M().won[G.level] = 1; M().unlocked = Math.max(M().unlocked, G.level + 1);
+  save(); setTimeout(showResult, 350, G);
 }
-function lose(b) { G.state = 'lost'; G.stuck = b; save(); setTimeout(showResult, 700); }
+function lose(b) { G.state = 'lost'; G.stuck = b; save(); setTimeout(showResult, 700, G); }
 
 /* ---------- Layout and drawing ---------- */
 const cv = $('view'), cx = cv.getContext('2d');
@@ -142,8 +161,8 @@ function layout() {
   V.corner = Math.PI / 2 * d / V.cell;
   V.R = Math.min(W / 4 * .36, 32, (H - B) * .08);
   V.colW = Math.min(W / 4.3, V.R * 3.6);
-  V.slotY = B + 8 + V.R + 8;
-  V.qY = V.slotY + V.R * 2 + 22;
+  V.slotY = B + 8 + V.R + 14;
+  V.qY = V.slotY + V.R * 2 + 24;
   V.qStep = V.R * 1.86 + 4;
   const taps = $('taps'), size = Math.max(44, V.R * 2 + 6);
   if (!taps.children.length) for (let i = 0; i < 8; i++) {
@@ -187,7 +206,7 @@ function ball(c, n, x, y, r, alpha = 1) {
   cx.font = `800 ${r * (n > 99 ? .78 : .98)}px ui-rounded, system-ui, sans-serif`;
   cx.fillText(n, x, y + r * .05); cx.globalAlpha = 1;
 }
-function dent(x, y, r) { circle(cx, x, y + 1.5, r, '#f9fbfc'); circle(cx, x, y, r, '#c3d0d9'); }
+function well(x, y, r) { circle(cx, x, y, r, '#8f5c06'); circle(cx, x, y + 1.5, r - 1, '#b67a12'); }
 function paintDots(g, px, N, size, skip) {
   const cell = size / N;
   for (let k = 0; k < N * N; k++) if (px[k] !== '.' && !skip?.has(k)) {
@@ -217,12 +236,14 @@ function draw() {
     const p = dotPos(s.k); circle(cx, p.x, p.y, V.cell * .45, COLORS[s.c]);
     circle(cx, s.x + (p.x - s.x) * s.t, s.y + (p.y - s.y) * s.t, Math.max(3, V.cell * .3), COLORS[s.c]);
   }
-  for (let i = 0; i < SLOT; i++) { const p = slotPos(i); dent(p.x, p.y, R + 5); const s = G.slots[i]; if (s) ball(s.c, s.n, p.x, p.y, R); }
+  // The 4 slots sit in one golden tray, so they never look like the queues below.
+  const a = slotPos(0), z = slotPos(3), tray = R + 9;
+  cx.beginPath(); cx.roundRect(a.x - tray - 3, a.y - tray, z.x - a.x + 2 * tray + 6, 2 * tray, tray); cx.fillStyle = '#f5b52e'; cx.fill();
+  for (let i = 0; i < SLOT; i++) { const p = slotPos(i); well(p.x, p.y, R + 4); const s = G.slots[i]; if (s) ball(s.c, s.n, p.x, p.y, R); }
   // Queues: the front one is full size, the rest wait behind it.
   const room = Math.max(1, Math.floor((H - V.qY - R) / V.qStep) + 1);
   for (let i = 0; i < 4; i++) {
     const q = G.queues[i], fits = q.length <= room ? q.length : room - 1;
-    dent(queuePos(i, 0).x, V.qY, R + 3);
     for (let n = Math.min(fits, q.length) - 1; n >= 0; n--) {
       const p = queuePos(i, n + (G.slide[i] || 0));
       ball(q[n].c, q[n].n, p.x, p.y, n ? R * .86 : R, 1);
@@ -246,15 +267,15 @@ function draw() {
   }
   for (const p of pops) { cx.globalAlpha = 1 - p.t; cx.strokeStyle = COLORS[p.c]; cx.lineWidth = Math.max(1.5, p.r * .22 * (1 - p.t)); cx.beginPath(); cx.arc(p.x, p.y, p.r * (.4 + .6 * p.t), 0, 7); cx.stroke(); cx.globalAlpha = 1; }
 }
-const NAMES = { r: 'red', o: 'orange', y: 'yellow', l: 'lime', g: 'green', t: 'teal', s: 'sky blue', b: 'blue', v: 'purple', p: 'pink', m: 'magenta', n: 'brown', w: 'white', k: 'black', a: 'peach', e: 'grey' };
+const NAMES = { r: 'vermelho', o: 'laranja', y: 'amarelo', l: 'verde-lima', g: 'verde', t: 'turquesa', s: 'azul-claro', b: 'azul', v: 'roxo', p: 'cor-de-rosa', m: 'magenta', n: 'castanho', w: 'branco', k: 'preto', a: 'pêssego', e: 'cinzento' };
 function label() {
   [...$('taps').children].forEach((el, i) => {
-    const s = i < 4 ? G.slots[i] : G.queues[i - 4][0], where = i < 4 ? 'Slot ' + (i + 1) : 'Queue ' + (i - 3);
-    const text = s ? `${where}: ${NAMES[s.c]}, ${s.n}` : where + ': empty';
+    const s = i < 4 ? G.slots[i] : G.queues[i - 4][0], where = i < 4 ? 'Espaço ' + (i + 1) : 'Fila ' + (i - 3);
+    const text = s ? `${where}: ${NAMES[s.c]}, ${s.n}` : where + ': vazio';
     if (el.ariaLabel !== text) { el.setAttribute('aria-label', text); el.ariaLabel = text; el.disabled = !s; }
   });
   const hint = $('hint'), show = !data.played && G.level === 1;
-  if (hint.hidden === show) { hint.hidden = !show; hint.textContent = 'Tap a sphere at the front of a queue'; }
+  if (hint.hidden === show) { hint.hidden = !show; hint.textContent = 'Toca na primeira bola de uma fila'; }
 }
 
 /* The loop only runs while something moves, to spare the battery. */
@@ -276,38 +297,48 @@ document.querySelectorAll('dialog').forEach(d => {
 });
 $('result').addEventListener('cancel', e => e.preventDefault());
 let resultAlt = null, resultMain = null;
-function showResult() {
-  if ($('result').open || !G || G.state === 'play') return;
+function showResult(of = G) {
+  if (of !== G || $('result').open || !G || G.state === 'play') return;
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   const won = G.state === 'won', g = $('resultPic').getContext('2d');
   g.clearRect(0, 0, 480, 480); g.save(); g.translate(30, 30); paintDots(g, won ? G.px : G.grid, G.N, 420); g.restore();
-  $('resultTitle').textContent = won ? G.name + ' cleared' : 'No free slot';
-  $('resultText').textContent = won ? `Level ${G.level + 1} is unlocked.` : `A sphere came back and all 4 slots were full. ${G.left} dots were left.`;
-  $('resultMain').textContent = won ? `Play level ${G.level + 1}` : 'Try again';
-  $('resultAlt').textContent = won ? 'Play this level again' : 'Try a new picture';
+  $('resultTitle').textContent = won ? 'Quadro completo!' : 'Sem espaço livre';
+  $('resultText').textContent = won ? `${title(G.name)}. O nível ${G.level + 1} está desbloqueado.` : `Uma bola voltou e os 4 espaços estavam ocupados. Pontos por apagar: ${G.left}.`;
+  $('resultMain').textContent = won ? `Jogar nível ${G.level + 1}` : 'Tentar de novo';
+  $('resultAlt').textContent = won ? 'Repetir este nível' : 'Experimentar outro quadro';
   const L = G.level;
-  const fresh = () => { data.variant[L] = (data.variant[L] || 0) + 1; start(L); };
+  const fresh = () => { M().variant[L] = (M().variant[L] || 0) + 1; start(L); };
   resultMain = () => start(won ? L + 1 : L);
   resultAlt = won ? () => start(L) : fresh;
   $('result').showModal();
 }
 $('resultMain').onclick = () => { $('result').close(); resultMain(); };
 $('resultAlt').onclick = () => { $('result').close(); resultAlt(); };
+document.querySelectorAll('#modes button').forEach(b => { b.onclick = () => {
+  if (b.dataset.mode === data.mode) return;
+  save(); G = null; data.mode = b.dataset.mode; open();
+}; });
+$('soundBtn').onclick = () => { data.sound = !data.sound; save(); showSound(); setMusic(data.sound); };
+const showSound = () => $('soundBtn').setAttribute('aria-pressed', data.sound);
+// iPhone only lets sound start after a touch, and may stop it after a call: any touch brings it back.
+for (const ev of ['touchend', 'click', 'keydown']) document.addEventListener(ev, e => {
+  if (data?.sound && !e.target.closest?.('#soundBtn') && musicState().state !== 'running') setMusic(true);
+});
 $('restartBtn').onclick = () => $('confirm').showModal();
 $('confirmYes').onclick = () => { $('confirm').close(); start(G.level); };
 $('levelBtn').onclick = () => {
   const box = $('levelGrid'); box.textContent = '';
-  for (let L = 1; L <= data.unlocked + 3; L++) {
-    const b = document.createElement('button'), open = L <= data.unlocked;
+  for (let L = 1; L <= M().unlocked + 3; L++) {
+    const b = document.createElement('button'), open = L <= M().unlocked;
     let face;
-    if (data.won[L]) {
-      const pic = makePicture(L, seedOf(L)); face = document.createElement('canvas'); face.width = face.height = 160;
+    if (M().won[L]) {
+      const pic = makePicture(L, seedOf(L), HARD[data.mode]); face = document.createElement('canvas'); face.width = face.height = 160;
       const g = face.getContext('2d'); g.translate(12, 12); paintDots(g, pic.px, pic.N, 136);
-      b.setAttribute('aria-label', `Level ${L}, ${pic.name}, cleared`);
+      b.setAttribute('aria-label', `Nível ${L}, ${title(pic.name)}, completo`);
     } else {
       face = document.createElement('span'); face.className = 'blank' + (open ? '' : ' shut'); face.textContent = open ? '?' : '';
       if (!open) face.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-      b.setAttribute('aria-label', `Level ${L}, ${open ? 'not cleared yet' : 'locked'}`);
+      b.setAttribute('aria-label', `Nível ${L}, ${open ? 'por completar' : 'bloqueado'}`);
     }
     b.append(face, String(L)); b.disabled = !open;
     if (L === G.level) b.setAttribute('aria-current', 'true');
@@ -333,19 +364,19 @@ async function check() {
 }
 function showInfo() {
   $('infoTitle').textContent = APP.name; $('infoVersion').textContent = APP.version; $('infoAuthor').textContent = APP.author;
-  $('infoChecked').textContent = data.checked ? new Date(data.checked).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Not yet';
+  $('infoChecked').textContent = data.checked ? new Date(data.checked).toLocaleString('pt-PT', { dateStyle: 'medium', timeStyle: 'short' }) : 'Ainda não';
 }
-$('infoBtn').onclick = () => { showInfo(); $('updateText').textContent = 'Your levels are kept.'; $('info').showModal(); };
+$('infoBtn').onclick = () => { showInfo(); $('updateText').textContent = 'Os teus níveis ficam guardados.'; $('info').showModal(); $('infoTitle').focus(); $('info').scrollTop = 0; };
 $('updateBtn').onclick = async () => {
   const btn = $('updateBtn'), say = t => { $('updateText').textContent = t; };
-  btn.disabled = true; say('Downloading the latest version…');
+  btn.disabled = true; say('A descarregar a versão mais recente…');
   try {
-    if (await check()) { setTimeout(() => { btn.disabled = false; say('The download stopped. Try again.'); }, 30000); return; }
+    if (await check()) { setTimeout(() => { btn.disabled = false; say('A transferência parou. Tenta de novo.'); }, 30000); return; }
     const worker = reg.active, ch = new MessageChannel();
     const answer = await new Promise((ok, no) => { ch.port1.onmessage = e => ok(e.data); setTimeout(no, 30000); worker.postMessage('redownload', [ch.port2]); });
     if (answer !== 'ok') throw new Error(answer);
     sessionStorage.setItem('forced', '1'); reload();
-  } catch { btn.disabled = false; say('Could not reach the server. Connect to the internet and try again.'); }
+  } catch { btn.disabled = false; say('Não foi possível contactar o servidor. Liga-te à internet e tenta de novo.'); }
 };
 async function updates() {
   if (!('serviceWorker' in navigator)) return;
@@ -358,14 +389,19 @@ async function updates() {
 /* ---------- Start ---------- */
 addEventListener('resize', () => { layout(); wake(); });
 addEventListener('pagehide', save);
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else { wake(); check().catch(() => {}); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); setMusic(false); } else { wake(); if (data.sound && musicState().state !== 'none') setMusic(true); check().catch(() => {}); } });
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 await load();
-if (data.game && data.game.state !== 'won') unpack(data.game); else start(data.game ? data.game.level + 1 : data.unlocked);
-if (G.state === 'lost') showResult();
-if (data.version && data.version !== APP.version) toast('Updated to version ' + APP.version);
-else if (sessionStorage.getItem('forced')) toast('Version ' + APP.version + ' downloaded again');
+// Opens the chosen difficulty where it was left.
+function open() {
+  const m = M();
+  if (m.game && m.game.state !== 'won') unpack(m.game); else start(m.game ? m.game.level + 1 : m.unlocked);
+  if (G.state === 'lost') showResult();
+}
+showSound(); open();
+if (data.version && data.version !== APP.version) toast('Atualizado para a versão ' + APP.version);
+else if (sessionStorage.getItem('forced')) toast('Versão ' + APP.version + ' descarregada de novo');
 sessionStorage.removeItem('forced');
 data.version = APP.version; save();
 navigator.storage?.persist?.().catch(() => {});

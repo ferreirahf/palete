@@ -1,6 +1,6 @@
 {
-  "id": "./", "name": "Palete", "short_name": "Palete", "author": "Helder Ferreira",
-  "description": "Clear the picture, one colour at a time.",
+  "id": "./", "lang": "pt-PT", "name": "Palete", "short_name": "Palete", "author": "Helder Ferreira",
+  "description": "Limpa o quadro, uma cor de cada vez.",
   "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
   "background_color": "#dfe7ec", "theme_color": "#dfe7ec",
   "icons": [

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-PT">
 <head>
 <meta charset="utf-8">
 <title>Palete</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Clear the picture, one colour at a time.">
+<meta name="description" content="Limpa o quadro, uma cor de cada vez.">
 <meta name="author" content="Helder Ferreira">
 <meta name="theme-color" content="#dfe7ec">
 <meta name="mobile-web-app-capable" content="yes">
@@ -20,10 +20,14 @@
 </head>
 <body>
 <header>
-  <button id="levelBtn" class="level" aria-haspopup="dialog"><strong id="levelName">Level 1</strong><span id="picName"></span></button>
-  <button id="restartBtn" class="round" aria-label="Restart level"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.3-5.2M5 4v4.5h4.5"/></svg></button>
-  <button id="infoBtn" class="round" aria-label="About Palete"><svg viewBox="0 0 24 24"><path d="M12 11v6.5M12 6.6v.1"/></svg></button>
+  <button id="levelBtn" class="level" aria-haspopup="dialog"><strong id="levelName"></strong><span id="picName"></span></button>
+  <button id="restartBtn" class="round" aria-label="Recomeçar nível"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.3-5.2M5 4v4.5h4.5"/></svg></button>
+  <button id="soundBtn" class="round" aria-label="Som" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.3a8 8 0 0 1 0 11.4"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+  <button id="infoBtn" class="round" aria-label="Informações e instruções"><svg viewBox="0 0 24 24"><path d="M12 11v6.5M12 6.6v.1"/></svg></button>
 </header>
+<div id="modes" role="group" aria-label="Dificuldade">
+  <button data-mode="p">Principiante</button><button data-mode="a">Avançado</button><button data-mode="e">Perito</button>
+</div>
 <main id="stage">
   <canvas id="view" aria-hidden="true"></canvas>
   <div id="taps"></div>
@@ -32,9 +36,9 @@
 <p id="toast" role="status"></p>
 
 <dialog id="levels" aria-labelledby="levelsTitle">
-  <h2 id="levelsTitle">Levels</h2>
+  <h2 id="levelsTitle">Níveis</h2>
   <div id="levelGrid"></div>
-  <button class="wide plain" data-close>Close</button>
+  <button class="wide plain" data-close>Fechar</button>
 </dialog>
 
 <dialog id="result" aria-labelledby="resultTitle">
@@ -46,22 +50,32 @@
 </dialog>
 
 <dialog id="confirm" aria-labelledby="confirmTitle">
-  <h2 id="confirmTitle">Restart this level?</h2>
-  <p>The picture and the queues go back to how they started.</p>
-  <button class="wide" id="confirmYes">Restart level</button>
-  <button class="wide plain" data-close>Keep playing</button>
+  <h2 id="confirmTitle">Recomeçar este nível?</h2>
+  <p>O quadro e as filas voltam ao início.</p>
+  <button class="wide" id="confirmYes">Recomeçar nível</button>
+  <button class="wide plain" data-close>Continuar a jogar</button>
 </dialog>
 
 <dialog id="info" aria-labelledby="infoTitle">
-  <div class="about"><img src="icons/icon-192.png" alt="" width="72" height="72"><h2 id="infoTitle"></h2></div>
+  <div class="about"><img src="icons/icon-192.png" alt="" width="72" height="72"><h2 id="infoTitle" tabindex="-1"></h2></div>
+  <h3>Como jogar</h3>
+  <ul>
+    <li>Toca na primeira bola de uma fila. Ela dá a volta ao quadro e apaga os pontos da mesma cor.</li>
+    <li>Só apaga o primeiro ponto que encontra em cada linha, por isso a ordem conta.</li>
+    <li>O número na bola é a quantidade de cor que ainda tem. Quando chega a zero, a bola desaparece.</li>
+    <li>Se sobrar cor no fim da volta, a bola fica num dos 4 espaços dourados. Toca-lhe para a lançar outra vez.</li>
+    <li>Perdes se uma bola voltar e os 4 espaços estiverem ocupados.</li>
+    <li>Quando só restam 4 bolas, elas circulam sozinhas até o quadro ficar limpo.</li>
+    <li>O Avançado tem cerca de 50% mais pontos e bolas do que o Principiante, e mais cores. O Perito tem cerca do dobro. Cada dificuldade guarda os seus níveis.</li>
+  </ul>
   <dl>
-    <div><dt>Version</dt><dd id="infoVersion"></dd></div>
-    <div><dt>Author</dt><dd id="infoAuthor"></dd></div>
-    <div><dt>Last update check</dt><dd id="infoChecked"></dd></div>
+    <div><dt>Versão</dt><dd id="infoVersion"></dd></div>
+    <div><dt>Autor</dt><dd id="infoAuthor"></dd></div>
+    <div><dt>Última verificação</dt><dd id="infoChecked"></dd></div>
   </dl>
-  <button class="wide" id="updateBtn">Force update</button>
-  <p id="updateText" role="status">Your levels are kept.</p>
-  <button class="wide plain" data-close>Close</button>
+  <button class="wide" id="updateBtn">Forçar atualização</button>
+  <p id="updateText" role="status">Os teus níveis ficam guardados.</p>
+  <button class="wide plain" data-close>Fechar</button>
 </dialog>
 </body>
 </html>

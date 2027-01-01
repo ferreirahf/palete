@@ -149,12 +149,15 @@ const hex = c => [1, 3, 5].map(i => parseInt(COLORS[c].slice(i, i + 2), 16));
 const apart = (a, b) => { const x = hex(a), y = hex(b); return x.reduce((s, v, i) => s + (v - y[i]) ** 2, 0); };
 const tally = px => { const m = {}; for (const c of px) if (c !== '.') m[c] = (m[c] || 0) + 1; return m; };
 
-export function difficulty(level) {
-  return { N: Math.min(36, 12 + Math.floor((level - 1) * .65)), colors: Math.min(14, 3 + Math.floor((level - 1) / 2.5)) };
+// `hard` multiplies a level: 1 is beginner, 1.5 has 50% more dots, colours and spheres, 2 has 100% more.
+export function difficulty(level, hard = 1) {
+  const N = Math.min(36, 12 + Math.floor((level - 1) * .65)), colors = Math.min(14, 3 + Math.floor((level - 1) / 2.5));
+  return { N: Math.round(N * Math.sqrt(hard)), colors: Math.min(hard > 1 ? 16 : 14, Math.round(colors * hard)) };
 }
 
-export function makePicture(level, seed) {
-  const rnd = rngFrom(seed), { N, colors } = difficulty(level);
+export function makePicture(level, seed, hard = 1) {
+  const rnd = rngFrom(seed), { N, colors } = difficulty(level, hard);
+  if (hard > 1) level = Math.round(level * hard); // scenes and backdrops come sooner
   const g = new Pen(N, rnd);
   const roll = rnd(), scene = level >= 5 && roll < Math.min(.45, .15 + level * .015);
   const set = scene ? SCENES : roll < .7 ? ANIMALS : OBJECTS;
