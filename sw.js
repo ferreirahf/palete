@@ -2,7 +2,7 @@
 importScripts('version.js');
 const CACHE = 'palete-' + self.PALETE.version;
 const FILES = ['./', 'index.html', 'style.css', 'version.js', 'manifest.webmanifest',
-  'js/app.js', 'js/levels.js', 'js/pictures.js', 'js/music.js', 'audio/music.mp3',
+  'js/app.js', 'js/levels.js', 'js/pictures.js', 'js/sound.js', 'audio/music.mp3', 'audio/cheer.mp3', 'audio/lose.mp3',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 
 // Downloads everything first and only then writes, so a failed download never breaks the installed copy.

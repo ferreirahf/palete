@@ -1,6 +1,6 @@
-import { COLORS, makePicture } from './pictures.js';
+import { COLORS, makePicture, _all } from './pictures.js';
 import { makeLevel, laneDot } from './levels.js';
-import { setMusic, musicState } from './music.js';
+import { setSound, soundState, effect } from './sound.js';
 
 const HARD = { p: 1, a: 1.5, e: 2 };
 const TITLES = { 'Hot-air balloon': 'Balão de ar quente', Mug: 'Caneca', House: 'Casa', Rocket: 'Foguetão', Sailboat: 'Veleiro', Umbrella: 'Guarda-chuva',
@@ -142,9 +142,9 @@ function park(b) {
 function win() {
   G.state = 'won';
   M().won[G.level] = 1; M().unlocked = Math.max(M().unlocked, G.level + 1);
-  save(); setTimeout(showResult, 350, G);
+  save(); effect('cheer'); setTimeout(showResult, 350, G); setTimeout(confetti, 350, G);
 }
-function lose(b) { G.state = 'lost'; G.stuck = b; save(); setTimeout(showResult, 700, G); }
+function lose(b) { G.state = 'lost'; G.stuck = b; save(); effect('lose'); setTimeout(showResult, 700, G); }
 
 /* ---------- Layout and drawing ---------- */
 const cv = $('view'), cx = cv.getContext('2d');
@@ -293,15 +293,56 @@ function frame(now) {
 /* ---------- Dialogs ---------- */
 document.querySelectorAll('dialog').forEach(d => {
   d.addEventListener('close', wake);
-  d.addEventListener('click', e => { if (e.target.dataset.close !== undefined || (e.target === d && d.id !== 'result' && e.clientY < d.getBoundingClientRect().top)) d.close(); });
+  d.addEventListener('click', e => { if (e.target.dataset.close !== undefined || (e.target === d && d.id !== 'result' && d.id !== 'start' && e.clientY < d.getBoundingClientRect().top)) d.close(); });
 });
 $('result').addEventListener('cancel', e => e.preventDefault());
+let tears = 0;
+$('result').addEventListener('close', () => { clearInterval(tears); stopConfetti(); });
+// An unhappy face made of dots, with a tear that rolls down.
+function sadFace(n) {
+  const g = new _all.Pen(19, Math.random);
+  g.e(50, 50, 48, 48, 'y'); g.e(33, 42, 6, 9, 'k'); g.e(67, 42, 6, 9, 'k');
+  g.l(20, 28, 36, 22, 5, 'n'); g.l(80, 28, 64, 22, 5, 'n');
+  g.fill((x, y) => { const d = Math.hypot(x - 50, y - 88); return d > 19 && d < 26 && y < 77; }, 'k');
+  if (n < 7) { const y = 56 + n * 5.3; g.e(70, y, 4, 7, 's'); }
+  return g.px;
+}
+let party = 0;
+function stopConfetti() { cancelAnimationFrame(party); party = 0; try { $('confetti').hidePopover(); } catch {} }
+function confetti(of) {
+  if (of !== G || G.state !== 'won' || !$('result').open) return;
+  const el = $('confetti'); try { el.showPopover(); } catch { return; } // above the dialog
+  const W = innerWidth, H = innerHeight, q = Math.min(2, devicePixelRatio || 1), g = el.getContext('2d'), inks = 'roylgtsbvpm';
+  el.width = W * q; el.height = H * q;
+  const bits = Array.from({ length: calm.matches ? 40 : 170 }, (_, i) => {
+    const left = i % 2, a = (left ? -1 : -2.14) + (Math.random() - .5) * .75, v = H * (.75 + Math.random() * .75);
+    return { x: left ? -8 : W + 8, y: H * .62, vx: Math.cos(a) * v * .62, vy: Math.sin(a) * v, c: COLORS[inks[i % inks.length]], r: 4 + Math.random() * 5, t: Math.random() * 6, w: 4 + Math.random() * 8, dot: i % 3 === 0, d: Math.random() * .5 };
+  });
+  let was = performance.now(), age = 0; cancelAnimationFrame(party);
+  const tick = now => {
+    const dt = Math.min(.04, (now - was) / 1000); was = now; age += dt;
+    g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, W, H); let alive = 0;
+    for (const b of bits) {
+      if ((b.d -= dt) > 0) { alive++; continue; }
+      b.vx *= 1 - 1.3 * dt; b.vy = Math.min(b.vy * (1 - .9 * dt) + H * 1.05 * dt, H * .32); b.t += b.w * dt;
+      b.x += (b.vx + Math.sin(b.t) * 26) * dt; b.y += b.vy * dt; if (b.y > H + 12) continue; alive++;
+      g.save(); g.translate(b.x, b.y); g.rotate(b.t * .6); g.scale(1, b.dot ? 1 : Math.cos(b.t)); g.fillStyle = b.c;
+      if (b.dot) { g.beginPath(); g.arc(0, 0, b.r * .7, 0, 7); g.fill(); } else g.fillRect(-b.r, -b.r * .6, b.r * 2, b.r * 1.2);
+      g.restore();
+    }
+    if (alive && age < 7) party = requestAnimationFrame(tick); else stopConfetti();
+  };
+  party = requestAnimationFrame(tick);
+}
 let resultAlt = null, resultMain = null;
 function showResult(of = G) {
   if (of !== G || $('result').open || !G || G.state === 'play') return;
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   const won = G.state === 'won', g = $('resultPic').getContext('2d');
-  g.clearRect(0, 0, 480, 480); g.save(); g.translate(30, 30); paintDots(g, won ? G.px : G.grid, G.N, 420); g.restore();
+  clearInterval(tears);
+  const show = (px, N) => { g.clearRect(0, 0, 480, 480); g.save(); g.translate(30, 30); paintDots(g, px, N, 420); g.restore(); };
+  if (won) show(G.px, G.N);
+  else { let n = 0; const face = () => show(sadFace(calm.matches ? 2 : n++ % 9), 19); face(); if (!calm.matches) tears = setInterval(face, 170); }
   $('resultTitle').textContent = won ? 'Quadro completo!' : 'Sem espaço livre';
   $('resultText').textContent = won ? `${title(G.name)}. O nível ${G.level + 1} está desbloqueado.` : `Uma bola voltou e os 4 espaços estavam ocupados. Pontos por apagar: ${G.left}.`;
   $('resultMain').textContent = won ? `Jogar nível ${G.level + 1}` : 'Tentar de novo';
@@ -318,11 +359,11 @@ document.querySelectorAll('#modes button').forEach(b => { b.onclick = () => {
   if (b.dataset.mode === data.mode) return;
   save(); G = null; data.mode = b.dataset.mode; open();
 }; });
-$('soundBtn').onclick = () => { data.sound = !data.sound; save(); showSound(); setMusic(data.sound); };
+$('soundBtn').onclick = () => { data.sound = !data.sound; save(); showSound(); setSound(data.sound); };
 const showSound = () => $('soundBtn').setAttribute('aria-pressed', data.sound);
 // iPhone only lets sound start after a touch, and may stop it after a call: any touch brings it back.
 for (const ev of ['touchend', 'click', 'keydown']) document.addEventListener(ev, e => {
-  if (data?.sound && !e.target.closest?.('#soundBtn') && musicState().state !== 'running') setMusic(true);
+  if (data?.sound && !e.target.closest?.('#soundBtn') && soundState().state !== 'running') setSound(true);
 });
 $('restartBtn').onclick = () => $('confirm').showModal();
 $('confirmYes').onclick = () => { $('confirm').close(); start(G.level); };
@@ -389,7 +430,7 @@ async function updates() {
 /* ---------- Start ---------- */
 addEventListener('resize', () => { layout(); wake(); });
 addEventListener('pagehide', save);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); setMusic(false); } else { wake(); if (data.sound && musicState().state !== 'none') setMusic(true); check().catch(() => {}); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); setSound(false); } else { wake(); if (data.sound && soundState().state !== 'none') setSound(true); check().catch(() => {}); } });
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 await load();
@@ -397,9 +438,13 @@ await load();
 function open() {
   const m = M();
   if (m.game && m.game.state !== 'won') unpack(m.game); else start(m.game ? m.game.level + 1 : m.unlocked);
-  if (G.state === 'lost') showResult();
+  if (G.state === 'lost' && !$('start').open) showResult();
 }
-showSound(); open();
+// The start screen: its button is the tap that lets an iPhone start the music.
+$('start').addEventListener('cancel', e => e.preventDefault());
+$('startBtn').onclick = () => { if (data.sound) setSound(true); $('start').close(); if (G.state === 'lost') showResult(); };
+showSound(); $('start').showModal(); open();
+$('startText').textContent = `${document.querySelector('#modes [aria-pressed=true]').textContent}, nível ${G.level}`;
 if (data.version && data.version !== APP.version) toast('Atualizado para a versão ' + APP.version);
 else if (sessionStorage.getItem('forced')) toast('Versão ' + APP.version + ' descarregada de novo');
 sessionStorage.removeItem('forced');

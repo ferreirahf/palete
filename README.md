@@ -25,8 +25,8 @@ Change the files you want, then raise `version` in `version.js`. Installed copie
 | `js/pictures.js` | Draws the random objects, animals and scenery |
 | `js/levels.js` | Builds the queues, with a solution guaranteed |
 | `js/app.js` | The game, saving and updates |
-| `js/music.js` | Plays the soundtrack |
-| `tools/music.js`, `tools/music.py` | Compose it and save `audio/music.mp3` |
+| `js/sound.js` | Plays the music and the win and lose sounds |
+| `tools/music.js`, `tools/music.py` | Compose it and save the files in `audio/` |
 | `sw.js` | Offline copy |
 | `version.js` | Name, version and author |
 | `tools/check-levels.mjs` | Checks levels (`npm test`) |
