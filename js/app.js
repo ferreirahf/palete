@@ -69,19 +69,24 @@ function launch(from, i) {
   save(); wake();
 }
 
+// With 4 spheres or fewer left there is always room, so they finish the picture by themselves.
+const finishing = () => G.balls.length + G.slots.filter(Boolean).length + G.queues.reduce((a, q) => a + q.length, 0) <= SLOT;
 const lapUnits = () => 4 * (G.N + V.corner);
 function step(dt) {
   const speed = lapUnits() / (4 + G.N * .07);
   const gap = (V.r * 2 + 5) / V.cell;
   for (let i = 0; i < 4; i++) if (G.slide[i]) G.slide[i] = calm.matches ? 0 : Math.max(0, G.slide[i] - dt * 6);
+  const auto = G.state === 'play' && finishing();
+  if (auto) for (let i = 0; i < 4; i++) { if (G.slots[i]) launch('slot', i); while (G.queues[i].length) launch('queue', i); }
   for (const b of [...G.balls]) {
     if (b.at === 'in') { b.t += dt / .22; if (b.t >= 1) b.at = 'gate'; }
     if (b.at === 'gate') {
-      if (G.balls.some(o => o.at === 'ring' && o.u < gap)) continue;
+      if (G.balls.some(o => o.at === 'ring' && (o.u < gap || (auto && o.u > lapUnits() - gap)))) continue;
       b.at = 'ring'; b.u = 0;
     } else if (b.at === 'ring') {
       const before = b.u; b.u += speed * dt;
       fire(b, before, b.u);
+      if (auto && b.u >= lapUnits()) { b.u -= lapUnits(); fire(b, 0, b.u); }
       if (!b.n) { const p = ringPos(b.u); pops.push({ x: p.x, y: p.y, c: b.c, t: 0, r: V.r * 2 }); G.balls.splice(G.balls.indexOf(b), 1); continue; }
       if (b.u >= lapUnits() && G.state === 'play') park(b);
     } else if (b.at === 'out') {

@@ -2,7 +2,7 @@
 
 An offline colour-dot puzzle for iPhone, by Helder Ferreira.
 
-Tap the sphere at the front of a queue. It circles the picture and clears matching dots until its number runs out. If it still has colour after a full lap, it rests in one of the 4 slots, and you can tap it to send it round again. You lose when a sphere comes back and all 4 slots are full. Clear every dot to win.
+Tap the sphere at the front of a queue. It circles the picture and clears matching dots until its number runs out. If it still has colour after a full lap, it rests in one of the 4 slots, and you can tap it to send it round again. You lose when a sphere comes back and all 4 slots are full. When only 4 spheres are left, they circle by themselves until the picture is clear. Clear every dot to win.
 
 ## Put it on your iPhone
 
