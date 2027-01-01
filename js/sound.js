@@ -4,7 +4,7 @@
 const PAD = .25, LOOP = 60, MUSIC = .5;
 const Ctx = self.AudioContext || self.webkitAudioContext;
 const buffers = {};
-let ac = null, gain = null, source = null, on = false;
+let ac = null, gain = null, source = null, on = false, ran = false;
 
 // Everything is decoded before the first tap, so that the tap itself can start the sound.
 // (An iPhone may ignore sound that starts later than the tap.)
@@ -19,14 +19,16 @@ function startMusic() {
   source = ac.createBufferSource(); source.buffer = buffers.music; source.connect(gain);
   source.loop = true; source.loopStart = PAD; source.loopEnd = PAD + LOOP; source.start(0, PAD);
 }
-// The first call has to come from a tap.
-export function setSound(want) {
+// An iPhone stays silent until a call comes from a tap (`tap`). A player that was made before
+// the first tap may never wake up there, so that tap makes a new one.
+export function setSound(want, tap = false) {
   on = want;
   if (!Ctx) return;
+  if (tap && ac && !ran) { ac.close().catch(() => {}); ac = source = null; }
   if (!on) { if (ac) { gain.gain.cancelScheduledValues(0); gain.gain.setTargetAtTime(0, ac.currentTime, .04); setTimeout(() => { if (!on) ac.suspend(); }, 250); } return; }
   if (!ac) {
     try { navigator.audioSession.type = 'ambient'; } catch {}
-    ac = new Ctx(); gain = ac.createGain(); gain.gain.value = 0; gain.connect(ac.destination);
+    ac = new Ctx(); const mine = ac; ac.onstatechange = () => { if (mine === ac && ac.state === 'running') ran = true; }; gain = ac.createGain(); gain.gain.value = 0; gain.connect(ac.destination);
   }
   ac.resume().catch(() => {});
   gain.gain.cancelScheduledValues(0); gain.gain.setTargetAtTime(MUSIC, ac.currentTime, .15);

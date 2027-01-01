@@ -64,7 +64,8 @@ function begin() {
   G.left = G.grid.filter(c => c !== '.').length;
   shots = []; pops = [];
   $('levelName').textContent = 'Nível ' + G.level; $('picName').textContent = title(G.name);
-  document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === data.mode));
+  document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === data.mode));
+  $('startBtn').textContent = 'Jogar nível ' + G.level;
   layout(); save(); wake();
 }
 function pack() {
@@ -274,7 +275,7 @@ function label() {
     const text = s ? `${where}: ${NAMES[s.c]}, ${s.n}` : where + ': vazio';
     if (el.ariaLabel !== text) { el.setAttribute('aria-label', text); el.ariaLabel = text; el.disabled = !s; }
   });
-  const hint = $('hint'), show = !data.played && G.level === 1;
+  const hint = $('hint'), show = !data.played && G.level === 1 && data.mode === 'p';
   if (hint.hidden === show) { hint.hidden = !show; hint.textContent = 'Toca na primeira bola de uma fila'; }
 }
 
@@ -355,19 +356,25 @@ function showResult(of = G) {
 }
 $('resultMain').onclick = () => { $('result').close(); resultMain(); };
 $('resultAlt').onclick = () => { $('result').close(); resultAlt(); };
-document.querySelectorAll('#modes button').forEach(b => { b.onclick = () => {
+document.querySelectorAll('.modes button').forEach(b => { b.onclick = () => {
   if (b.dataset.mode === data.mode) return;
   save(); G = null; data.mode = b.dataset.mode; open();
 }; });
-$('soundBtn').onclick = () => { data.sound = !data.sound; save(); showSound(); setSound(data.sound); };
-const showSound = () => $('soundBtn').setAttribute('aria-pressed', data.sound);
+const showSound = () => document.querySelectorAll('.sound').forEach(b => b.setAttribute('aria-pressed', data.sound));
+document.querySelectorAll('.sound').forEach(b => { b.onclick = () => {
+  // If the iPhone has not let the music start yet, the first tap here starts it instead of turning it off.
+  data.sound = !(data.sound && soundState().state === 'running'); save(); showSound(); setSound(data.sound, true);
+}; });
 // iPhone only lets sound start after a touch, and may stop it after a call: any touch brings it back.
 for (const ev of ['touchend', 'click', 'keydown']) document.addEventListener(ev, e => {
-  if (data?.sound && !e.target.closest?.('#soundBtn') && soundState().state !== 'running') setSound(true);
+  if (data?.sound && !e.target.closest?.('.sound') && soundState().state !== 'running') setSound(true, true);
 });
+// Back to the start screen, with the next level (or the same one, after losing) ready to play.
+$('homeBtn').onclick = () => showStart();
+$('resultHome').onclick = () => { $('result').close(); resultMain(); showStart(); };
 $('restartBtn').onclick = () => $('confirm').showModal();
 $('confirmYes').onclick = () => { $('confirm').close(); start(G.level); };
-$('levelBtn').onclick = () => {
+$('levelBtn').onclick = $('startLevels').onclick = () => {
   const box = $('levelGrid'); box.textContent = '';
   for (let L = 1; L <= M().unlocked + 3; L++) {
     const b = document.createElement('button'), open = L <= M().unlocked;
@@ -383,7 +390,7 @@ $('levelBtn').onclick = () => {
     }
     b.append(face, String(L)); b.disabled = !open;
     if (L === G.level) b.setAttribute('aria-current', 'true');
-    b.onclick = () => { $('levels').close(); if (L !== G.level || G.state !== 'play') start(L); };
+    b.onclick = () => { $('levels').close(); $('start').close(); if (L !== G.level || G.state !== 'play') start(L); };
     box.append(b);
   }
   $('levels').showModal();
@@ -407,7 +414,7 @@ function showInfo() {
   $('infoTitle').textContent = APP.name; $('infoVersion').textContent = APP.version; $('infoAuthor').textContent = APP.author;
   $('infoChecked').textContent = data.checked ? new Date(data.checked).toLocaleString('pt-PT', { dateStyle: 'medium', timeStyle: 'short' }) : 'Ainda não';
 }
-$('infoBtn').onclick = () => { showInfo(); $('updateText').textContent = 'Os teus níveis ficam guardados.'; $('info').showModal(); $('infoTitle').focus(); $('info').scrollTop = 0; };
+document.querySelectorAll('.about-btn').forEach(b => { b.onclick = () => { showInfo(); $('updateText').textContent = 'Os teus níveis ficam guardados.'; $('info').showModal(); $('infoTitle').focus(); $('info').scrollTop = 0; }; });
 $('updateBtn').onclick = async () => {
   const btn = $('updateBtn'), say = t => { $('updateText').textContent = t; };
   btn.disabled = true; say('A descarregar a versão mais recente…');
@@ -440,11 +447,15 @@ function open() {
   if (m.game && m.game.state !== 'won') unpack(m.game); else start(m.game ? m.game.level + 1 : m.unlocked);
   if (G.state === 'lost' && !$('start').open) showResult();
 }
-// The start screen: its button is the tap that lets an iPhone start the music.
+// The main screen: play, change level or change difficulty. The game waits behind it.
+function showStart() {
+  if (!$('start').open) $('start').showModal();
+  if (!G) open();
+}
 $('start').addEventListener('cancel', e => e.preventDefault());
-$('startBtn').onclick = () => { if (data.sound) setSound(true); $('start').close(); if (G.state === 'lost') showResult(); };
-showSound(); $('start').showModal(); open();
-$('startText').textContent = `${document.querySelector('#modes [aria-pressed=true]').textContent}, nível ${G.level}`;
+$('startBtn').onclick = () => { $('start').close(); if (G.state === 'lost') start(G.level); };
+showSound(); showStart();
+if (data.sound) setSound(true); // plays at once where that is allowed; otherwise the first touch anywhere starts it
 if (data.version && data.version !== APP.version) toast('Atualizado para a versão ' + APP.version);
 else if (sessionStorage.getItem('forced')) toast('Versão ' + APP.version + ' descarregada de novo');
 sessionStorage.removeItem('forced');

@@ -21,11 +21,12 @@
 <body>
 <header>
   <button id="levelBtn" class="level" aria-haspopup="dialog"><strong id="levelName"></strong><span id="picName"></span></button>
+  <button id="homeBtn" class="round" aria-label="Ecrã principal"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4.5l8 7M6.5 10v9.5h11V10"/></svg></button>
   <button id="restartBtn" class="round" aria-label="Recomeçar nível"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.3-5.2M5 4v4.5h4.5"/></svg></button>
-  <button id="soundBtn" class="round" aria-label="Som" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.3a8 8 0 0 1 0 11.4"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
-  <button id="infoBtn" class="round" aria-label="Informações e instruções"><svg viewBox="0 0 24 24"><path d="M12 11v6.5M12 6.6v.1"/></svg></button>
+  <button id="soundBtn" class="round sound" aria-label="Som" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.3a8 8 0 0 1 0 11.4"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+  <button id="infoBtn" class="round about-btn" aria-label="Informações e instruções"><svg viewBox="0 0 24 24"><path d="M12 11v6.5M12 6.6v.1"/></svg></button>
 </header>
-<div id="modes" role="group" aria-label="Dificuldade">
+<div class="modes" role="group" aria-label="Dificuldade">
   <button data-mode="p">Principiante</button><button data-mode="a">Avançado</button><button data-mode="e">Perito</button>
 </div>
 <main id="stage">
@@ -36,10 +37,17 @@
 <p id="toast" role="status"></p>
 
 <dialog id="start" aria-labelledby="startTitle">
+  <div class="corner">
+    <button class="round sound" aria-label="Som" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.3a8 8 0 0 1 0 11.4"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+    <button class="round about-btn" aria-label="Informações e instruções"><svg viewBox="0 0 24 24"><path d="M12 11v6.5M12 6.6v.1"/></svg></button>
+  </div>
   <img src="icons/icon-192.png" alt="" width="132" height="132">
   <h1 id="startTitle">Palete</h1>
-  <p id="startText"></p>
-  <button class="wide" id="startBtn">Jogar</button>
+  <div class="modes" role="group" aria-label="Dificuldade">
+    <button data-mode="p">Principiante</button><button data-mode="a">Avançado</button><button data-mode="e">Perito</button>
+  </div>
+  <button class="wide" id="startBtn" autofocus></button>
+  <button class="wide plain" id="startLevels">Mudar nível</button>
 </dialog>
 <canvas id="confetti" popover="manual" aria-hidden="true"></canvas>
 
@@ -55,6 +63,7 @@
   <p id="resultText"></p>
   <button class="wide" id="resultMain"></button>
   <button class="wide plain" id="resultAlt"></button>
+  <button class="wide plain" id="resultHome">Ecrã principal</button>
 </dialog>
 
 <dialog id="confirm" aria-labelledby="confirmTitle">
