@@ -74,13 +74,15 @@ function pack() {
     balls: G.balls.map(({ c, n, u, at }) => ({ c, n, u, at: at === 'ring' ? 'ring' : 'gate' })) };
 }
 function unpack(s) {
+  // Before 1.5 there were 4 queues: a level not yet begun is dealt again into 3, one in progress is finished as it is.
+  if (s.queues.length > 3 && s.grid === s.px && !s.balls.length && !s.slots.some(Boolean)) return start(s.level);
   G = { ...s, grid: [...s.grid], slide: [0, 0, 0, 0], balls: s.balls.map(b => ({ ...b })) };
   begin();
 }
 
 function launch(from, i) {
   if (!G || G.state !== 'play') return;
-  const s = from === 'queue' ? G.queues[i][0] : G.slots[i];
+  const s = from === 'queue' ? G.queues[i]?.[0] : G.slots[i];
   if (!s) return;
   const p = from === 'queue' ? queuePos(i, 0) : slotPos(i);
   if (from === 'queue') { G.queues[i].shift(); G.slide[i] = 1; } else G.slots[i] = null;
@@ -97,7 +99,7 @@ function step(dt) {
   const gap = (V.r * 2 + 5) / V.cell;
   for (let i = 0; i < 4; i++) if (G.slide[i]) G.slide[i] = calm.matches ? 0 : Math.max(0, G.slide[i] - dt * 6);
   const auto = G.state === 'play' && finishing();
-  if (auto) for (let i = 0; i < 4; i++) { if (G.slots[i]) launch('slot', i); while (G.queues[i].length) launch('queue', i); }
+  if (auto) for (let i = 0; i < 4; i++) { if (G.slots[i]) launch('slot', i); while (G.queues[i]?.length) launch('queue', i); }
   for (const b of [...G.balls]) {
     if (b.at === 'in') { b.t += dt / .22; if (b.t >= 1) b.at = 'gate'; }
     if (b.at === 'gate') {
@@ -173,12 +175,13 @@ function layout() {
     taps.append(el);
   }
   [...taps.children].forEach((el, i) => {
+    el.hidden = i - 4 >= G.queues.length;
     const p = i < 4 ? slotPos(i) : queuePos(i - 4, 0), w = Math.max(size, V.colW - 4);
     el.style.cssText = `left:${p.x - w / 2}px;top:${p.y - size / 2}px;width:${w}px;height:${size}px`;
   });
 }
 const slotPos = i => ({ x: V.W / 2 + (i - 1.5) * V.colW, y: V.slotY });
-const queuePos = (i, n) => ({ x: V.W / 2 + (i - 1.5) * V.colW, y: V.qY + n * V.qStep });
+const queuePos = (i, n) => ({ x: V.W / 2 + (i - (G.queues.length - 1) / 2) * V.colW, y: V.qY + n * V.qStep });
 const dotPos = k => ({ x: V.x + (k % G.N + .5) * V.cell, y: V.y + (Math.floor(k / G.N) + .5) * V.cell });
 function ringPos(u) {
   const { N } = G, K = V.corner, { x, y, L, d, cell } = V;
@@ -243,7 +246,7 @@ function draw() {
   for (let i = 0; i < SLOT; i++) { const p = slotPos(i); well(p.x, p.y, R + 4); const s = G.slots[i]; if (s) ball(s.c, s.n, p.x, p.y, R); }
   // Queues: the front one is full size, the rest wait behind it.
   const room = Math.max(1, Math.floor((H - V.qY - R) / V.qStep) + 1);
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < G.queues.length; i++) {
     const q = G.queues[i], fits = q.length <= room ? q.length : room - 1;
     for (let n = Math.min(fits, q.length) - 1; n >= 0; n--) {
       const p = queuePos(i, n + (G.slide[i] || 0));
@@ -271,7 +274,7 @@ function draw() {
 const NAMES = { r: 'vermelho', o: 'laranja', y: 'amarelo', l: 'verde-lima', g: 'verde', t: 'turquesa', s: 'azul-claro', b: 'azul', v: 'roxo', p: 'cor-de-rosa', m: 'magenta', n: 'castanho', w: 'branco', k: 'preto', a: 'pêssego', e: 'cinzento' };
 function label() {
   [...$('taps').children].forEach((el, i) => {
-    const s = i < 4 ? G.slots[i] : G.queues[i - 4][0], where = i < 4 ? 'Espaço ' + (i + 1) : 'Fila ' + (i - 3);
+    const s = i < 4 ? G.slots[i] : G.queues[i - 4]?.[0], where = i < 4 ? 'Espaço ' + (i + 1) : 'Fila ' + (i - 3);
     const text = s ? `${where}: ${NAMES[s.c]}, ${s.n}` : where + ': vazio';
     if (el.ariaLabel !== text) { el.setAttribute('aria-label', text); el.ariaLabel = text; el.disabled = !s; }
   });

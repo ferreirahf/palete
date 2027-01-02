@@ -1,4 +1,4 @@
-// Turns a picture into four queues that are certain to have a solution: the level is played
+// Turns a picture into three queues that are certain to have a solution: the level is played
 // through once, and the order in which that run took its spheres is dealt into the queues.
 import { makePicture, rngFrom } from './pictures.js';
 
@@ -79,11 +79,11 @@ export function rehearse(px, N, queues, rnd, sloppy) {
 }
 
 function deal(order, rnd) {
-  const queues = [[], [], [], []];
+  const queues = [[], [], []];
   for (const s of order) {
     // Keep the queues of similar length, with some disorder.
     const byLen = [...queues].sort((a, b) => a.length - b.length);
-    byLen[Math.floor(rnd() * rnd() * 4)].push(s);
+    byLen[Math.floor(rnd() * rnd() * queues.length)].push(s);
   }
   return queues;
 }
